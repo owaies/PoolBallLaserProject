@@ -2,6 +2,7 @@ fastapi>=0.110.0
 uvicorn>=0.28.0
 pydantic-settings>=2.2.0
 python-multipart>=0.0.9
+Pillow>=10.0,<13
 aiofiles>=23.2.1
 opencv-python>=4.9.0
 ultralytics>=8.1.0
