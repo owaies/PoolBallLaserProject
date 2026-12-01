@@ -64,6 +64,15 @@ backend/
 - Admin password and JWT signing-key settings are unset by default. If admin authentication is added or enabled, provide strong values through environment variables; do not add credentials to source files.
 - If a Roboflow key was previously committed, revoke it in the Roboflow dashboard and create a replacement. Removing a file from the current branch does not erase it from earlier Git history.
 
+## Image upload limits
+
+The image detection and Snooker detection endpoints apply two independent resource limits:
+
+- `MAX_UPLOAD_SIZE` limits the uploaded file size in bytes (10 MB by default). The API reads at most one byte beyond this limit before rejecting the upload.
+- `MAX_IMAGE_PIXELS` limits decoded image dimensions (40 megapixels by default). The image header is inspected and verified before its bytes are passed to OpenCV and YOLO.
+
+Both values can be overridden in the local backend environment. Oversized files or images return HTTP 413; malformed or unsupported image content returns HTTP 422. Keep the pixel limit positive and choose a value appropriate for the memory available to the inference worker.
+
 ---
 
 ## Running the API
