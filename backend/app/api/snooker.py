@@ -69,6 +69,12 @@ async def detect_snooker_photo(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail=f"File exceeds maximum upload size of {settings.MAX_UPLOAD_SIZE / (1024*1024):.1f}MB"
         ) from error
+    except Exception as error:
+        logger.error("Failed to read Snooker upload: %s", error, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error reading uploaded file contents"
+        ) from error
 
     try:
         width, height = inspect_image_bytes(content, settings.MAX_IMAGE_PIXELS)
