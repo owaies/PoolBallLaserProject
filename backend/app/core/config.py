@@ -21,6 +21,7 @@ class Settings(BaseSettings):
 
     # Upload Settings
     MAX_UPLOAD_SIZE: int = 10485760  # 10 MB
+    MAX_IMAGE_PIXELS: int = Field(default=40_000_000, gt=0)
 
     # Browser access (comma-separated exact origins)
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
