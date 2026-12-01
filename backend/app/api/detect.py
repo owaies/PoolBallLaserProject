@@ -3,6 +3,13 @@ from fastapi import APIRouter, UploadFile, File, HTTPException, status, Body, Fo
 from backend.app.schemas.schemas import DetectionResponse, FolderDetectionResponse
 from backend.app.services.yolo_service import yolo_service
 from backend.app.core.config import settings
+from backend.app.services.image_validation import (
+    ImageTooLargeError,
+    InvalidImageError,
+    UploadTooLargeError,
+    inspect_image_bytes,
+    read_limited_upload,
+)
 import logging
 
 router = APIRouter()
@@ -29,43 +36,47 @@ async def detect_image(
         )
 
     # 2. Validate File Extension
-    ext = file.filename[file.filename.rfind('.'):].lower() if '.' in file.filename else ''
+    filename = file.filename or ''
+    ext = Path(filename).suffix.lower()
     if ext not in VALID_EXTENSIONS:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Unsupported file type '{ext}'. Supported formats: {', '.join(VALID_EXTENSIONS)}"
         )
 
-    # 3. Read File content and validate size
+    # 3. Read only one byte beyond the upload limit, then validate image dimensions
     try:
-        content = await file.read()
-        if len(content) > settings.MAX_UPLOAD_SIZE:
-            raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail=f"File exceeds maximum upload size of {settings.MAX_UPLOAD_SIZE / (1024*1024):.1f}MB"
-            )
-    except HTTPException:
-        raise
+        content = await read_limited_upload(file, settings.MAX_UPLOAD_SIZE)
+    except UploadTooLargeError as error:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File exceeds maximum upload size of {settings.MAX_UPLOAD_SIZE / (1024*1024):.1f}MB"
+        ) from error
     except Exception as e:
-        logger.error(f"Failed to read upload file: {e}", exc_info=True)
+        logger.error("Failed to read upload file: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error reading uploaded file contents"
-        )
+        ) from e
+
+    try:
+        width, height = inspect_image_bytes(content, settings.MAX_IMAGE_PIXELS)
+    except ImageTooLargeError as error:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Image dimensions exceed the configured processing limit."
+        ) from error
+    except InvalidImageError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Uploaded file is not a valid supported image."
+        ) from error
 
     # 4. Predict and annotate
     try:
-        from PIL import Image
-        import io
         from backend.app.core.game_manager import game_manager
-        
-        try:
-            img_temp = Image.open(io.BytesIO(content))
-            width, height = img_temp.size
-        except Exception:
-            width, height = None, None
 
-        detections, all_detections, annotated_url, debug_annotated_url, processing_time = yolo_service.predict_image(content, file.filename, confidence, iou)
+        detections, all_detections, annotated_url, debug_annotated_url, processing_time = yolo_service.predict_image(content, filename, confidence, iou)
         return {
             "success": True,
             "confidence_threshold": confidence,
