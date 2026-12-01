@@ -1,10 +1,18 @@
 import logging
+from pathlib import Path
 from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, UploadFile, File, HTTPException, status, Body, Form
 from pydantic import BaseModel
 from backend.app.services.yolo_service import yolo_service
 from backend.app.services.restoration_service import restoration_service
 from backend.app.core.config import settings
+from backend.app.services.image_validation import (
+    ImageTooLargeError,
+    InvalidImageError,
+    UploadTooLargeError,
+    inspect_image_bytes,
+    read_limited_upload,
+)
 
 router = APIRouter(prefix="/snooker", tags=["Snooker"])
 logger = logging.getLogger("backend_logger")
@@ -34,7 +42,19 @@ async def detect_snooker_photo(
     """
     Runs YOLO inference on uploaded photo using Snooker V1 model (models/snooker/best.pt).
     """
-    ext = file.filename[file.filename.rfind('.'):].lower() if '.' in file.filename else ''
+    if not (0.10 <= confidence <= 0.95):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Confidence threshold must be between 0.10 and 0.95"
+        )
+    if not (0.10 <= iou <= 0.95):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="IoU threshold must be between 0.10 and 0.95"
+        )
+
+    filename = file.filename or ""
+    ext = Path(filename).suffix.lower()
     valid_exts = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
     if ext not in valid_exts:
         raise HTTPException(
@@ -43,19 +63,34 @@ async def detect_snooker_photo(
         )
 
     try:
-        content = await file.read()
-        from PIL import Image
-        import io
-        img = Image.open(io.BytesIO(content))
-        width, height = img.size
+        content = await read_limited_upload(file, settings.MAX_UPLOAD_SIZE)
+    except UploadTooLargeError as error:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File exceeds maximum upload size of {settings.MAX_UPLOAD_SIZE / (1024*1024):.1f}MB"
+        ) from error
 
+    try:
+        width, height = inspect_image_bytes(content, settings.MAX_IMAGE_PIXELS)
+    except ImageTooLargeError as error:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Image dimensions exceed the configured processing limit."
+        ) from error
+    except InvalidImageError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Uploaded file is not a valid supported image."
+        ) from error
+
+    try:
         # Temporarily ensure Snooker model is loaded
         from backend.app.core.game_manager import game_manager
         game_manager.select_game("snooker")
         yolo_service.initialize()
 
         detections, all_detections, annotated_url, debug_annotated_url, proc_time = yolo_service.predict_image(
-            content, file.filename, confidence, iou
+            content, filename, confidence, iou
         )
 
         return {
@@ -75,7 +110,7 @@ async def detect_snooker_photo(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Snooker detection failed. Please try again later."
-        )
+        ) from e
 
 @router.post("/compare-states")
 def compare_table_states(payload: TableComparePayload):
