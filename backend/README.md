@@ -146,16 +146,18 @@ Once running:
   }
   ```
 
+Mapping input coordinates must be finite, non-negative pixel values. Invalid coordinates are rejected with HTTP 422 before the homography calculation runs.
+
 ---
 
 ## API error responses
 
-Inference, folder-processing, Snooker comparison, and model-upload failures return stable client-facing messages. Internal exception text and server filesystem paths are written to backend logs rather than included in API responses. A missing or inaccessible detection folder returns a generic not-found message, and an invalid YOLO model upload returns a validation message without exposing loader internals.
+Inference, folder-processing, Snooker comparison, coordinate mapping, and model-upload failures return stable client-facing messages. Internal exception text and server filesystem paths are written to backend logs rather than included in API responses. A missing or inaccessible detection folder returns a generic not-found message, and an invalid YOLO model upload returns a validation message without exposing loader internals.
 
-The regression cases for these responses are in `tests/test_api_error_sanitization.py`. Run them with:
+The regression cases for these responses are in `tests/test_api_error_sanitization.py`. Mapping-specific error and input-boundary tests are in `tests/test_mapping_api_validation.py`. Run the focused mapping tests with:
 
 ```bash
-pytest tests/test_api_error_sanitization.py
+pytest tests/test_mapping_api_validation.py
 ```
 
 ---
