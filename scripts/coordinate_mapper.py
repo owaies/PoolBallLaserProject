@@ -27,16 +27,29 @@ TABLE_WIDTH_MM = 1981.0
 TABLE_HEIGHT_MM = 990.0
 
 def setup_logger(name: str, log_file: Path, level: int = logging.INFO) -> logging.Logger:
-    handler = logging.FileHandler(log_file, mode='a')
-    handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
     logger = logging.getLogger(name)
     logger.setLevel(level)
-    if not logger.handlers:
-        logger.addHandler(handler)
-        if name == 'map_logger':
-            stdout_handler = logging.StreamHandler(sys.stdout)
-            stdout_handler.setFormatter(logging.Formatter('%(levelname)s - %(message)s'))
-            logger.addHandler(stdout_handler)
+
+    # Reuse an existing handler for this path instead of leaking file descriptors.
+    resolved_log_file = str(log_file.resolve())
+    if not any(
+        isinstance(handler, logging.FileHandler)
+        and handler.baseFilename == resolved_log_file
+        for handler in logger.handlers
+    ):
+        file_handler = logging.FileHandler(log_file, mode='a')
+        file_handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
+        logger.addHandler(file_handler)
+
+    if name == 'map_logger' and not any(
+        isinstance(handler, logging.StreamHandler)
+        and not isinstance(handler, logging.FileHandler)
+        for handler in logger.handlers
+    ):
+        stdout_handler = logging.StreamHandler(sys.stdout)
+        stdout_handler.setFormatter(logging.Formatter('%(levelname)s - %(message)s'))
+        logger.addHandler(stdout_handler)
+
     return logger
 
 logger = setup_logger('map_logger', LOGS_DIR / 'mapping.log')
