@@ -122,8 +122,9 @@ To map the 2D YOLO pixel coordinates from Phase 4 into 3D real-world physical co
 ```bash
 python scripts/coordinate_mapper.py
 ```
-This script applies lens undistortion, calculates a perspective homography matrix based on the table's physical dimensions (1981mm x 990mm), and projects the detections into standard measurements. 
-The final values are saved to `results/world_coordinates.csv` and `results/world_coordinates.json`, perfectly poised for serial transmission to the ESP32 in future phases! Visualizations are available in `results/mapping/`.
+This script applies lens undistortion and projects detections into the table coordinate system using a perspective homography. **Current limitation:** `scripts/coordinate_mapper.py` still uses illustrative, hard-coded source pixel corners (`100,100` through `700,500`) rather than corners calibrated from the live camera image. The resulting millimeter coordinates are therefore provisional until the source corners are measured for the actual camera/table setup. The destination dimensions are currently configured as 1981mm x 990mm.
+
+The final values are saved to `results/world_coordinates.csv` and `results/world_coordinates.json`. Visualizations are available in `results/mapping/`.
 
 ### 6. Laser Pan-Tilt Calibration & Phone-Camera Verification (Phase 7)
 To calibrate the pan-tilt servo angles and verify physical laser pointing accuracy on the real table:
