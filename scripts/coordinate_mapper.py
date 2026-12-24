@@ -27,6 +27,9 @@ MAPPING_DIR = RESULTS_DIR / "mapping"
 LOGS_DIR = BASE_DIR / "logs"
 DOCS_DIR = BASE_DIR / "docs"
 
+# Ensure the log destination exists before FileHandler opens its files.
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
+
 # Use the canonical inner playing-surface dimensions shared with laser calibration.
 TABLE_WIDTH_MM = TABLE.INNER_LENGTH_MM
 TABLE_HEIGHT_MM = TABLE.INNER_BREADTH_MM
