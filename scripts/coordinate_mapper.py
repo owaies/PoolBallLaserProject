@@ -146,6 +146,32 @@ def draw_grid_and_points(img_path: Path, points: List[Dict], mtx: np.ndarray, di
     out_path = MAPPING_DIR / img_path.name
     cv2.imwrite(str(out_path), img)
 
+WORLD_COORDINATE_FIELDS = [
+    "Image",
+    "Ball ID",
+    "Class",
+    "Pixel X",
+    "Pixel Y",
+    "World X (mm)",
+    "World Y (mm)",
+]
+
+
+def write_world_coordinates(world_results: List[Dict]) -> None:
+    """Replace CSV and JSON outputs, including when no detections were mapped."""
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
+    csv_out = RESULTS_DIR / "world_coordinates.csv"
+    with open(csv_out, "w", newline="") as output_file:
+        writer = csv.DictWriter(output_file, fieldnames=WORLD_COORDINATE_FIELDS)
+        writer.writeheader()
+        writer.writerows(world_results)
+
+    json_out = RESULTS_DIR / "world_coordinates.json"
+    with open(json_out, "w") as output_file:
+        json.dump(world_results, output_file, indent=4)
+
+
 def generate_report(H: np.ndarray, num_mapped: int):
     """Generates the markdown mapping report."""
     report = [
@@ -214,18 +240,8 @@ def main():
             
     logger.info(f"Mapped {len(world_results)} detections to real-world coordinates.")
 
-    # Save to CSV
-    csv_out = RESULTS_DIR / "world_coordinates.csv"
-    if world_results:
-        with open(csv_out, 'w', newline='') as f:
-            writer = csv.DictWriter(f, fieldnames=world_results[0].keys())
-            writer.writeheader()
-            writer.writerows(world_results)
-            
-    # Save to JSON
-    json_out = RESULTS_DIR / "world_coordinates.json"
-    with open(json_out, 'w') as f:
-        json.dump(world_results, f, indent=4)
+    # Replace both outputs even when there are no detections, so stale CSV data cannot survive.
+    write_world_coordinates(world_results)
         
     # Visualizations
     logger.info("Generating visualizations...")
