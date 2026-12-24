@@ -15,6 +15,11 @@ from typing import Dict, List, Tuple
 
 # Paths
 BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from laser_calibration.table_geometry import TABLE
+
 CALIB_DIR = BASE_DIR / "calibration" / "camera_matrix"
 INPUT_IMG_DIR = BASE_DIR / "input_images"
 RESULTS_DIR = BASE_DIR / "results"
@@ -22,9 +27,9 @@ MAPPING_DIR = RESULTS_DIR / "mapping"
 LOGS_DIR = BASE_DIR / "logs"
 DOCS_DIR = BASE_DIR / "docs"
 
-# Table standard dimensions (7-foot pool table play area in mm)
-TABLE_WIDTH_MM = 1981.0
-TABLE_HEIGHT_MM = 990.0
+# Use the canonical inner playing-surface dimensions shared with laser calibration.
+TABLE_WIDTH_MM = TABLE.INNER_LENGTH_MM
+TABLE_HEIGHT_MM = TABLE.INNER_BREADTH_MM
 
 def setup_logger(name: str, log_file: Path, level: int = logging.INFO) -> logging.Logger:
     logger = logging.getLogger(name)
