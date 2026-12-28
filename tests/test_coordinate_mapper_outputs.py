@@ -3,6 +3,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+
+import cv2
+import numpy as np
 from unittest.mock import patch
 
 from scripts import coordinate_mapper
@@ -36,6 +39,28 @@ class CoordinateMapperOutputTests(unittest.TestCase):
                 ]],
             )
             self.assertEqual(json.loads(json_path.read_text(encoding="utf-8")), [])
+
+
+    def test_visualization_creates_missing_mapping_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            mapping_dir = Path(directory) / "mapping"
+            image_path = Path(directory) / "input.jpg"
+            image = np.zeros((480, 640, 3), dtype=np.uint8)
+
+            with (
+                patch.object(coordinate_mapper, "MAPPING_DIR", mapping_dir),
+                patch.object(cv2, "imread", return_value=image),
+            ):
+                coordinate_mapper.draw_grid_and_points(
+                    image_path,
+                    [],
+                    np.eye(3, dtype=np.float32),
+                    np.zeros((5, 1), dtype=np.float32),
+                    np.eye(3, dtype=np.float32),
+                )
+
+            self.assertTrue(mapping_dir.is_dir())
+            self.assertTrue((mapping_dir / image_path.name).is_file())
 
 
 if __name__ == "__main__":
