@@ -146,6 +146,8 @@ def draw_grid_and_points(img_path: Path, points: List[Dict], mtx: np.ndarray, di
         label = f"{pt['Class']}: ({wx:.1f}, {wy:.1f})mm"
         cv2.putText(img, label, (draw_x + 10, draw_y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 255), 1)
         
+    # Create the destination on first use; OpenCV does not create parent folders.
+    MAPPING_DIR.mkdir(parents=True, exist_ok=True)
     out_path = MAPPING_DIR / img_path.name
     cv2.imwrite(str(out_path), img)
 
