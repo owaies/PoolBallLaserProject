@@ -52,8 +52,10 @@ class FakeUpload:
     def __init__(self, content: bytes):
         self.content = content
         self.requested_size = None
+        self.read_called = False
 
     async def read(self, size: int = -1) -> bytes:
+        self.read_called = True
         self.requested_size = size
         return self.content[:size]
 
@@ -72,3 +74,13 @@ def test_rejects_upload_above_byte_limit_without_reading_entire_file():
         asyncio.run(read_limited_upload(upload, max_bytes=4))
 
     assert upload.requested_size == 5
+
+
+@pytest.mark.parametrize("limit", [True, False, 1.5, "4", None])
+def test_rejects_non_integer_upload_byte_limit_before_reading(limit):
+    upload = FakeUpload(b"1234")
+
+    with pytest.raises(ValueError, match="max_bytes must be a positive integer"):
+        asyncio.run(read_limited_upload(upload, max_bytes=limit))
+
+    assert not upload.read_called
