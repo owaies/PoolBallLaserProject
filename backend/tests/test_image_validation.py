@@ -48,6 +48,12 @@ def test_rejects_non_positive_pixel_limit():
         inspect_image_bytes(make_png((1, 1)), max_pixels=0)
 
 
+@pytest.mark.parametrize("limit", [True, False, 1.5, "4", None])
+def test_rejects_non_integer_pixel_limit(limit):
+    with pytest.raises(ValueError, match="max_pixels must be a positive integer"):
+        inspect_image_bytes(make_png((1, 1)), max_pixels=limit)
+
+
 class FakeUpload:
     def __init__(self, content: bytes):
         self.content = content
